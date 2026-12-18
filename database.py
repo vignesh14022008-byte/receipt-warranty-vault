@@ -80,7 +80,8 @@ def db_session(db_path: Path | str = DB_PATH):
         import psycopg
         from psycopg.rows import dict_row
 
-        conn = psycopg.connect(pg_url, row_factory=dict_row)
+        # prepare_threshold=None disables server-side prepared statements for PgBouncer/Supabase pooler compatibility
+        conn = psycopg.connect(pg_url, row_factory=dict_row, prepare_threshold=None)
         try:
             yield _DBWrapper(conn, is_pg=True)
             conn.commit()
