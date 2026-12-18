@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -52,6 +53,11 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 MAX_FILE_BYTES = (4 * 1024 * 1024) if IS_VERCEL else (15 * 1024 * 1024)
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_FALLBACKS = (
+    "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.6-flash",
+)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "dev-receipt-vault-key")
@@ -369,9 +375,36 @@ def _normalize_extracted_payload(raw: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _get_candidate_models(primary_model: str) -> list[str]:
+    """Return ordered list starting with primary_model followed by fallback models."""
+    raw_fallbacks = (os.getenv("GEMINI_FALLBACK_MODELS") or "").strip()
+    fallbacks = (
+        [m.strip() for m in raw_fallbacks.split(",") if m.strip()]
+        if raw_fallbacks
+        else list(DEFAULT_GEMINI_FALLBACKS)
+    )
+    ordered: list[str] = []
+    for m in [primary_model, *fallbacks]:
+        if m and m not in ordered:
+            ordered.append(m)
+    return ordered
+
+
+def _is_transient_gemini_error(exc: Exception) -> bool:
+    """Return True for temporary overload, rate limit, or server errors."""
+    code = getattr(exc, "code", None)
+    if code in (429, 500, 502, 503, 504):
+        return True
+    msg = str(exc).lower()
+    return any(
+        token in msg
+        for token in ("unavailable", "high demand", "overloaded", "resource exhausted", "try again")
+    )
+
+
 def _extract_with_gemini(file_bytes: bytes, mime_type: str) -> tuple[dict[str, Any], str]:
-    """Call Google Gemini API server-side and return normalized extraction JSON + model name."""
-    api_key, model_name = _get_gemini_config()
+    """Call Google Gemini API server-side with retry + fallback on transient 503/429 spikes."""
+    api_key, primary_model = _get_gemini_config()
     if not api_key:
         raise RuntimeError(
             "GEMINI_API_KEY is not configured. "
@@ -387,11 +420,44 @@ def _extract_with_gemini(file_bytes: bytes, mime_type: str) -> tuple[dict[str, A
         response_schema=_build_extraction_schema(),
     )
 
-    response = client.models.generate_content(
-        model=model_name,
-        contents=[file_part, EXTRACTION_PROMPT],
-        config=config,
-    )
+    candidates = _get_candidate_models(primary_model)
+    response = None
+    model_used = primary_model
+    last_exc: Exception | None = None
+
+    for idx, candidate in enumerate(candidates):
+        max_attempts = 2 if idx == 0 else 1
+        for attempt in range(max_attempts):
+            try:
+                response = client.models.generate_content(
+                    model=candidate,
+                    contents=[file_part, EXTRACTION_PROMPT],
+                    config=config,
+                )
+                model_used = candidate
+                break
+            except genai_errors.APIError as exc:
+                last_exc = exc
+                status_code = getattr(exc, "code", None)
+                if status_code in (401, 403):
+                    raise
+                if status_code == 404 and idx == 0:
+                    raise
+                if _is_transient_gemini_error(exc):
+                    if attempt + 1 < max_attempts:
+                        time.sleep(1.0)
+                        continue
+                    break  # move to next fallback model
+                if status_code == 404 and idx > 0:
+                    break  # skip unavailable fallback model
+                raise
+        if response is not None:
+            break
+
+    if response is None:
+        if last_exc is not None:
+            raise last_exc
+        raise ValueError("Gemini failed to produce a response.")
 
     raw_text = getattr(response, "text", None)
     if not raw_text:
@@ -405,7 +471,7 @@ def _extract_with_gemini(file_bytes: bytes, mime_type: str) -> tuple[dict[str, A
     if not isinstance(parsed, dict):
         raise ValueError("Unexpected response format from Gemini.")
 
-    return _normalize_extracted_payload(parsed), model_name
+    return _normalize_extracted_payload(parsed), model_used
 
 
 # ---------------------------------------------------------------------------
@@ -516,17 +582,27 @@ def api_analyze_receipt():
         msg = str(exc)
         if status_code in (401, 403):
             friendly = "Gemini API authentication failed. Please check GEMINI_API_KEY."
+            http_status = 502
         elif status_code == 429:
             friendly = "Gemini API rate limit or quota exceeded. Please try again shortly."
+            http_status = 429
+        elif status_code == 503 or _is_transient_gemini_error(exc):
+            friendly = (
+                "Gemini AI is temporarily experiencing high demand across fallback models. "
+                "Please wait a few seconds and click Analyze Receipt again."
+            )
+            http_status = 503
         elif status_code == 404:
             _, current_model = _get_gemini_config()
             friendly = (
                 f"Gemini model '{current_model}' was not found or is unavailable for this API key. "
                 "Update GEMINI_MODEL (for example: gemini-3.5-flash-lite)."
             )
+            http_status = 502
         else:
             friendly = f"Gemini API error: {msg}"
-        return jsonify({"error": friendly, "code": "GEMINI_API_ERROR"}), 502
+            http_status = 502
+        return jsonify({"error": friendly, "code": "GEMINI_API_ERROR"}), http_status
     except ValueError as exc:
         return jsonify({"error": str(exc), "code": "EXTRACTION_PARSE_ERROR"}), 422
     except Exception as exc:
