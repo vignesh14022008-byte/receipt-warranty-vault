@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Receipt &amp; Warranty Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebarOverlay" class="sidebar-overlay" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1-2-1z"/>
+            <path d="M8 7h8"/>
+            <path d="M8 11h8"/>
+            <path d="M8 15h5"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">Vault</span>
+          <span class="brand-subtitle">Receipts &amp; Warranties</span>
+        </div>
+        <button id="closeSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Close navigation">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-view="dashboard" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="9" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="5" rx="1.5"/>
+            <rect x="14" y="12" width="7" height="9" rx="1.5"/>
+            <rect x="3" y="16" width="7" height="5" rx="1.5"/>
+          </svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="nav-item" data-view="upload" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+          <span>Upload Receipt</span>
+        </button>
+
+        <button class="nav-item" data-view="warranties" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span>Warranty Tracker</span>
+          <span id="navExpiringBadge" class="nav-badge hidden">0</span>
+        </button>
+
+        <button class="nav-item" data-view="history" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="16" y1="13" x2="8" y2="13"/>
+            <line x1="16" y1="17" x2="8" y2="17"/>
+          </svg>
+          <span>Receipt History</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="aiStatusCard" class="ai-status-card">
+          <div class="ai-status-row">
+            <span id="aiStatusDot" class="status-dot"></span>
+            <span id="aiStatusText" class="ai-status-label">Checking AI engine...</span>
+          </div>
+          <div id="aiModelText" class="ai-model-sub"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="main-wrapper">
+      <!-- Top Header Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="openSidebarBtn" class="icon-btn mobile-only" type="button" aria-label="Open navigation">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div>
+            <h1 id="pageTitle" class="page-title">Dashboard</h1>
+            <p id="pageSubtitle" class="page-subtitle">Overview of your saved receipts, spending, and active warranties</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button id="quickUploadBtn" class="btn btn-primary" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>Scan New Receipt</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Global Toast Container -->
+      <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+      <!-- Main Views -->
+      <main class="main-content">
+        <!-- ================= DASHBOARD VIEW ================= -->
+        <section id="view-dashboard" class="view active">
+          <div class="stats-grid">
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-purple">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                </svg>
+              </div>
+              <div class="stat-body">
+                <span class="stat-label">Total Receipts</span>
+                <strong id="statTotalReceipts" class="stat-value">0</strong>
+                <span class="stat-hint">Confirmed &amp; stored locally</span>
+              </div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-blue">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="1" x2="12" y2="23"/>
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+              </div>
+              <div class="stat-body">
+                <span class="stat-label">Total Spending</span>
+                <strong id="statTotalSpending" class="stat-value">$0.00</strong>
+                <span class="stat-hint">Across all saved receipts</span>
+              </div>
+            </article>
+
+            <article class="stat-card">
+              <div class="stat-icon stat-icon-indigo">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+              </div>
+              <div class="stat-body">
+                <span class="stat-label">Active Warranties</span>
+                <strong id="statActiveWarranties" class="stat-value">0</strong>
+                <span id="statUndeterminedHint" class="stat-hint">Verified active coverage</span>
+              </div>
+            </article>
+
+            <article class="stat-card stat-card-alert">
+              <div class="stat-icon stat-icon-amber">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+              </div>
+              <div class="stat-body">
+                <span class="stat-label">Upcoming Expirations</span>
+                <strong id="statUpcomingExpirations" class="stat-value">0</strong>
+                <span id="statExpiringSoonHint" class="stat-hint">Next 90 days</span>
+              </div>
+            </article>
+          </div>
+
+          <div class="dashboard-grid">
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Upcoming Warranty Expirations</h2>
+                  <p class="card-subtitle">Items expiring within 90 days (30 days highlighted as urgent)</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-goto="warranties" type="button">View all</button>
+              </div>
+              <div id="dashUpcomingList" class="list-stack"></div>
+            </section>
+
+            <section class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">Recent Receipts</h2>
+                  <p class="card-subtitle">Latest verified purchases in your vault</p>
+                </div>
+                <button class="btn btn-ghost btn-sm" data-goto="history" type="button">All receipts</button>
+              </div>
+              <div id="dashRecentReceipts" class="list-stack"></div>
+            </section>
+          </div>
+
+          <section class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Spending by Payment Method</h2>
+                <p class="card-subtitle">Breakdown across recorded payment methods</p>
+              </div>
+            </div>
+            <div id="dashPaymentBreakdown" class="payment-bars"></div>
+          </section>
+        </section>
+
+        <!-- ================= UPLOAD & ANALYZE VIEW ================= -->
+        <section id="view-upload" class="view">
+          <div id="apiKeyBanner" class="alert-banner alert-warning hidden">
+            <div>
+              <strong>Gemini API key not configured:</strong>
+              Set <code>GEMINI_API_KEY</code> in your server-side <code>.env</code> file to enable AI extraction. You can still upload a receipt and enter fields manually.
+            </div>
+          </div>
+
+          <div class="upload-workspace">
+            <!-- Left Column: Upload & File Preview -->
+            <section class="card upload-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">1. Upload Receipt</h2>
+                  <p class="card-subtitle">Supports JPG, JPEG, PNG, and PDF (max 15 MB)</p>
+                </div>
+                <button id="clearUploadBtn" class="btn btn-ghost btn-sm hidden" type="button">Reset</button>
+              </div>
+
+              <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Upload receipt file">
+                <input id="receiptFileInput" type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" hidden />
+                <div class="drop-zone-icon">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                  </svg>
+                </div>
+                <p class="drop-zone-title">Drag &amp; drop your receipt here</p>
+                <p class="drop-zone-sub">or <span class="link-accent">browse files</span> from your device</p>
+                <span class="file-types-pill">JPG &middot; JPEG &middot; PNG &middot; PDF</span>
+              </div>
+
+              <div id="filePreviewBox" class="file-preview-box hidden">
+                <div class="file-preview-meta">
+                  <div class="file-meta-info">
+                    <span id="previewFileName" class="file-name-label">receipt.jpg</span>
+                    <span id="previewFileSize" class="file-size-label">0 KB</span>
+                  </div>
+                  <button id="changeFileBtn" class="btn btn-secondary btn-sm" type="button">Change File</button>
+                </div>
+                <div id="previewCanvas" class="preview-canvas"></div>
+                <div class="analyze-action-bar">
+                  <button id="analyzeReceiptBtn" class="btn btn-gradient btn-lg btn-full" type="button">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z"/>
+                    </svg>
+                    <span>Analyze Receipt with Gemini AI</span>
+                  </button>
+                </div>
+                <div id="analyzeFeedback" class="analyze-feedback hidden"></div>
+              </div>
+            </section>
+
+            <!-- Right Column: Editable Extracted Details -->
+            <section class="card review-panel">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">2. Review, Edit &amp; Confirm</h2>
+                  <p class="card-subtitle">Unconfirmed AI extractions are never saved automatically</p>
+                </div>
+                <span id="extractionBadge" class="badge badge-neutral">Waiting for upload</span>
+              </div>
+
+              <form id="receiptForm" class="receipt-form" novalidate>
+                <div class="form-grid">
+                  <div class="form-group">
+                    <label for="fieldStoreName">Store Name</label>
+                    <input id="fieldStoreName" type="text" placeholder="e.g., Best Buy, Amazon, Apple Store" />
+                  </div>
+                  <div class="form-group">
+                    <label for="fieldPurchaseDate">Purchase Date</label>
+                    <input id="fieldPurchaseDate" type="date" />
+                  </div>
+                  <div class="form-group">
+                    <label for="fieldTotalAmount">Total Amount</label>
+                    <input id="fieldTotalAmount" type="number" step="0.01" min="0" placeholder="0.00" />
+                  </div>
+                  <div class="form-group">
+                    <label for="fieldCurrency">Currency</label>
+                    <input id="fieldCurrency" type="text" maxlength="10" placeholder="USD, INR, EUR..." />
+                  </div>
+                  <div class="form-group">
+                    <label for="fieldPaymentMethod">Payment Method</label>
+                    <input id="fieldPaymentMethod" type="text" placeholder="e.g., Visa, Cash, UPI, Apple Pay" />
+                  </div>
+                  <div class="form-group">
+                    <label for="fieldWarrantySummary">Warranty Summary (if on receipt)</label>
+                    <input id="fieldWarrantySummary" type="text" placeholder="Explicit receipt warranty terms" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="fieldNotes">Notes (optional)</label>
+                  <textarea id="fieldNotes" rows="2" placeholder="Add personal notes, order reference, or storage location..."></textarea>
+                </div>
+
+                <div class="items-section">
+                  <div class="items-header">
+                    <div>
+                      <h3>Line Items &amp; Product Warranties</h3>
+                      <p class="muted-small">Expiry date is calculated only when purchase date &amp; exact duration are known.</p>
+                    </div>
+                    <button id="addItemRowBtn" class="btn btn-secondary btn-sm" type="button">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                      </svg>
+                      <span>Add Product</span>
+                    </button>
+                  </div>
+                  <div id="itemsEditorList" class="items-editor-list"></div>
+                </div>
+
+                <div class="form-actions">
+                  <button id="resetFormBtn" class="btn btn-ghost" type="button">Clear Form</button>
+                  <button id="saveReceiptBtn" class="btn btn-primary btn-lg" type="submit">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+                      <polyline points="17 21 17 13 7 13 7 21"/>
+                      <polyline points="7 3 7 8 15 8"/>
+                    </svg>
+                    <span>Confirm &amp; Save to Vault</span>
+                  </button>
+                </div>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= WARRANTY TRACKER VIEW ================= -->
+        <section id="view-warranties" class="view">
+          <div class="toolbar card">
+            <div class="toolbar-row">
+              <div class="filter-pills" role="tablist" aria-label="Warranty status filter">
+                <button class="pill active" data-warranty-status="all" type="button">All</button>
+                <button class="pill" data-warranty-status="expiring_soon" type="button">Expiring Soon</button>
+                <button class="pill" data-warranty-status="active" type="button">Active</button>
+                <button class="pill" data-warranty-status="expired" type="button">Expired</button>
+                <button class="pill" data-warranty-status="undetermined" type="button">Undetermined</button>
+              </div>
+              <div class="toolbar-controls">
+                <div class="search-input-wrap">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                  <input id="warrantySearchInput" type="search" placeholder="Search product, store, terms..." />
+                </div>
+                <button id="addManualWarrantyBtn" class="btn btn-primary" type="button">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  <span>Add Warranty</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <section class="card table-card">
+            <div id="warrantiesTableWrap" class="table-responsive"></div>
+          </section>
+        </section>
+
+        <!-- ================= RECEIPT HISTORY VIEW ================= -->
+        <section id="view-history" class="view">
+          <div class="toolbar card">
+            <div class="history-filters">
+              <div class="search-input-wrap grow">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input id="historySearchInput" type="search" placeholder="Search store, product, payment method, notes..." />
+              </div>
+              <select id="historyPaymentFilter" aria-label="Filter by payment method">
+                <option value="">All Payment Methods</option>
+              </select>
+              <input id="historyDateFrom" type="date" aria-label="From date" title="From purchase date" />
+              <input id="historyDateTo" type="date" aria-label="To date" title="To purchase date" />
+              <label class="checkbox-pill">
+                <input id="historyWarrantyOnly" type="checkbox" />
+                <span>With Warranty</span>
+              </label>
+              <button id="resetHistoryFiltersBtn" class="btn btn-ghost btn-sm" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div id="historyGrid" class="history-grid"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ================= RECEIPT DETAIL MODAL ================= -->
+  <div id="receiptDetailModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailModalTitle" class="modal-title">Receipt Details</h2>
+          <p id="detailModalSub" class="modal-subtitle"></p>
+        </div>
+        <div class="modal-header-actions">
+          <button id="detailDeleteBtn" class="btn btn-danger btn-sm" type="button">Delete</button>
+          <button id="closeDetailModalBtn" class="icon-btn" type="button" aria-label="Close modal">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div id="detailModalBody" class="modal-body detail-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- ================= WARRANTY ADD / EDIT MODAL ================= -->
+  <div id="warrantyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="warrantyModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h2 id="warrantyModalTitle" class="modal-title">Add Warranty</h2>
+          <p class="modal-subtitle">Expiry date is calculated automatically only when purchase date &amp; numeric duration are provided.</p>
+        </div>
+        <button id="closeWarrantyModalBtn" class="icon-btn" type="button" aria-label="Close warranty modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6L6 18M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+      <form id="warrantyModalForm" class="modal-body">
+        <input id="wmItemId" type="hidden" />
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="wmProductName">Product Name *</label>
+            <input id="wmProductName" type="text" required placeholder="e.g., MacBook Pro 14-inch" />
+          </div>
+          <div class="form-group" id="wmReceiptSelectGroup">
+            <label for="wmReceiptId">Link to Receipt (optional)</label>
+            <select id="wmReceiptId">
+              <option value="">Standalone (No linked receipt)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="wmPurchaseDate">Purchase / Start Date</label>
+            <input id="wmPurchaseDate" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="wmDurationText">Warranty Duration Label</label>
+            <input id="wmDurationText" type="text" placeholder="e.g., 1 Year Manufacturer Warranty" />
+          </div>
+          <div class="form-group">
+            <label for="wmDurationMonths">Duration (Months)</label>
+            <input id="wmDurationMonths" type="number" min="0" step="1" placeholder="e.g., 12" />
+          </div>
+          <div class="form-group">
+            <label for="wmDurationDays">Duration (Days)</label>
+            <input id="wmDurationDays" type="number" min="0" step="1" placeholder="e.g., 90" />
+          </div>
+          <div class="form-group">
+            <label for="wmExpiryDate">Explicit Expiry Date (optional override)</label>
+            <input id="wmExpiryDate" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="wmNotes">Warranty Notes / Serial</label>
+            <input id="wmNotes" type="text" placeholder="Serial number, coverage notes..." />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button id="cancelWarrantyModalBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save Warranty</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ================= CONFIRM DELETE MODAL ================= -->
+  <div id="confirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="confirmModalTitle" class="modal-title">Confirm Action</h2>
+      </div>
+      <div class="modal-body">
+        <p id="confirmModalMessage" class="confirm-message"></p>
+        <div class="modal-footer">
+          <button id="confirmCancelBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button id="confirmProceedBtn" class="btn btn-danger" type="button">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
